@@ -19,7 +19,13 @@ Jogo de diversão e entretenimento — pra se distrair e dar umas risadas.
 - ▶️ [Jogar no Roblox](https://www.roblox.com/pt/games/139325319960872/Roube-um-Meme-Brazuka) · 📂 [Repositório](https://github.com/RyuGolpao/roube-um-meme-brazuka)
 
 ## 📐 Automação CAD
-Rotinas em **AutoLISP** e scripts em **Dynamo** que eu crio para agilizar o trabalho de projeto. Em breve por aqui.
+Rotinas em **AutoLISP** e scripts em **Dynamo** que eu crio para agilizar projetos rodoviários no **Civil 3D 2024**. 📂 [Ver todas](civil3d/)
+
+| Rotina | Comando | O que faz |
+|---|---|---|
+| [HIDRO_TEXT.lsp](civil3d/lisp/HIDRO_TEXT.lsp) | `HIDRO` | Escreve a 3D Surface Area da superfície em um MText (`Área Hidro = XXXX,XX m²`) |
+| [HIDROEST_CRIAR_v4_5.lsp](civil3d/lisp/HIDROEST_CRIAR_v4_5.lsp) | `HIDROEST` | Cria uma superfície TIN a partir de polilinhas 3D, nomeada pelas estacas do alinhamento |
+| [nota_servico_cogo_points.py](civil3d/dynamo/nota_servico_cogo_points.py) | Dynamo | Lê o CSV da nota de serviço e cria COGO Points por estaca + offset |
 
 ## 🛠️ Ferramentas
 **Jogos:** Roblox Studio · Luau · Knit · ProfileService · Moon Animator · Eclipse Animator<br>
