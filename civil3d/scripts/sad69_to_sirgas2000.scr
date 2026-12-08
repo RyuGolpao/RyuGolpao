@@ -1,0 +1,9 @@
+; sad69_to_sirgas2000.scr - exemplo de script para o accoreconsole
+; Gerado automaticamente pelo batch/batch_sad69_to_sirgas2000.bat.
+; Para usar na mao: troque o caminho do LISP e os valores dE dN (ProGriD/IBGE).
+; Uso: accoreconsole.exe /i "desenho.dwg" /s "sad69_to_sirgas2000.scr"
+(setvar "SECURELOAD" 0)
+(load "C:/CAD/lisp/datum_sad69_to_sirgas2000.lsp")
+(sad2sirgas 0.0 0.0)
+(setvar "SECURELOAD" 1)
+_.QSAVE

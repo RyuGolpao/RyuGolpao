@@ -1,0 +1,10 @@
+; xref_template_attach.scr - exemplo de script para o accoreconsole
+; Gerado automaticamente pelo batch/batch_xref_template_attach.bat.
+; Para usar na mao: troque o caminho do LISP, do template e o codigo do sistema
+; de coordenadas no lugar de nil (ex.: "SA-SIR-23S" = SIRGAS 2000 / UTM 23S).
+; Uso: accoreconsole.exe /i "desenho.dwg" /s "xref_template_attach.scr" /product C3D
+(setvar "SECURELOAD" 0)
+(load "C:/CAD/lisp/xref_template_attach.lsp")
+(anexar-template "C:/CAD/projeto/TEMPLATE.dwg" "TEMPLATE" nil)
+(setvar "SECURELOAD" 1)
+_.QSAVE

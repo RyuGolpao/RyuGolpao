@@ -1,0 +1,5 @@
+# .bat e .scr ficam com CRLF no repositorio (sem conversao), para funcionarem
+# no Windows mesmo baixando o arquivo "Raw" direto do GitHub.
+*.bat -text
+*.cmd -text
+*.scr -text
