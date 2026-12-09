@@ -37,6 +37,8 @@ civil3d/
 | [`batch/batch_sad69_to_sirgas2000.bat`](batch/batch_sad69_to_sirgas2000.bat) | Batch | — | Roda a conversão acima em todos os DWGs de uma pasta |
 | [`lisp/xref_template_attach.lsp`](lisp/xref_template_attach.lsp) | AutoLISP + Map | `ANEXARTEMPLATE` | Anexa um DWG template (ortofoto/base) como XREF Overlay e define o sistema de coordenadas |
 | [`batch/batch_xref_template_attach.bat`](batch/batch_xref_template_attach.bat) | Batch | — | Anexa o template em todos os DWGs de uma pasta |
+| [`lisp/xref_clip_replace.lsp`](lisp/xref_clip_replace.lsp) | AutoLISP | `TROCAXREF` | Troca blocos/XREFs antigos recortados (XCLIP) pelo XREF do template, mantendo o mesmo recorte |
+| [`batch/batch_xref_clip_replace.bat`](batch/batch_xref_clip_replace.bat) | Batch | — | Faz a troca acima em todos os DWGs de uma pasta, com backup e log |
 | [`batch/batch_visretain_reset.bat`](batch/batch_visretain_reset.bat) | Batch | — | Define `VISRETAIN = 0` em todos os DWGs de uma pasta e gera log |
 | [`lisp/batch_publish_pdf_layout.lsp`](lisp/batch_publish_pdf_layout.lsp) | AutoLISP + ActiveX | `PDFLAYOUT1` | Gera um PDF do `Layout1` de cada DWG da pasta (Publish), sem abrir os desenhos |
 | [`lisp/batch_layer_lineweight.lsp`](lisp/batch_layer_lineweight.lsp) | AutoLISP + ObjectDBX | `TROCALW` | Troca o lineweight de uma layer em todos os DWGs da pasta, sem abrir os desenhos |
@@ -171,6 +173,61 @@ set "TPL="   & rem caminho do DWG template (vazio = pergunta na hora)
 set "CS="    & rem código do sistema, ex.: SA-SIR-23S (vazio = não altera)
 set "ACC="   & rem vazio = detecta o accoreconsole
 ```
+
+---
+
+## 🔹 TROCAXREF — Trocar XREF recortado mantendo o XCLIP
+
+**Arquivos:** [`lisp/xref_clip_replace.lsp`](lisp/xref_clip_replace.lsp) · [`batch/batch_xref_clip_replace.bat`](batch/batch_xref_clip_replace.bat)
+
+Em vários desenhos existe um bloco/XREF antigo **recortado com XCLIP** (só a área de cada prancha aparece). Esta rotina troca esse bloco por um **XREF novo do template**, aplicando **o mesmo recorte**, sem precisar refazer o contorno à mão. Funciona dentro do Civil 3D e no accoreconsole (não usa ActiveX).
+
+**Para cada bloco da lista, no Model:**
+1. `XCLIP › Generate Polyline` → cria a polilinha do recorte na layer `*AX:LAYER*`
+2. Anexa o `TEMPLATE.dwg` como XREF (*Attachment*)
+3. `XCLIP` no XREF novo › *Select polyline* → usa a polilinha do passo 1
+4. Se o recorte deu certo, **apaga o bloco antigo**. Se algo falhar, o bloco antigo é mantido
+
+**Configuração** (topo do `.lsp`):
+
+| Variável | Função |
+|---|---|
+| `*AX:NOMES*` | Lista com os nomes **exatos** dos blocos/XREFs antigos que serão trocados |
+| `*AX:LAYER*`, `*AX:COR-LAYER*` | Layer (e cor) onde fica a polilinha do recorte |
+| `*AX:POSICAO*` | `"ORIGEM"` = XREF novo em 0,0,0, escala 1, rotação 0 · `"ORIGINAL"` = copia posição/escala/rotação do bloco antigo |
+| `*AX:INVERTER*` | `"AUTO"` = copia o modo do recorte original (normal ou invertido) · `"SIM"` = sempre invertido · `"NAO"` = sempre normal |
+| `*AX:REFPATH*` | Caminho gravado no XREF: `0` sem caminho, `1` relativo, `2` completo |
+
+**O que cada parte faz:**
+
+| Parte | Função |
+|---|---|
+| `ax:agora`, `ax:log` | Data/hora a partir de `CDATE` e log na tela + arquivo (`DWG | mensagem`) |
+| `ax:cancela-pendente` | Se algum comando ficou esperando resposta, cancela (essencial no accoreconsole, onde não tem ninguém para apertar Esc) |
+| `ax:restaura` | Volta `CMDECHO`, `OSMODE` e `REFPATHTYPE` ao valor original |
+| `ax:xdict`, `ax:tem-clip-p` | Leem o dicionário de extensão do bloco e verificam se existe `ACAD_FILTER › SPATIAL` — ou seja, se ele tem XCLIP |
+| `ax:busca-invertido`, `ax:clip-invertido-p` | Procuram nos dicionários (até 8 níveis, sem repetir objetos) a marca de **recorte invertido** |
+| `ax:garante-layer`, `ax:muda-layer` | Criam a layer do recorte com `entmake` e mudam a layer de um objeto |
+| `ax:layer-travado-p`, `ax:trava-layer` | Destravam a layer do bloco antes de mexer e travam de novo no fim |
+| `ax:blocos-alvo` | Seleciona os `INSERT` do Model cujo nome está em `*AX:NOMES*` |
+| `ax:gerar-pline` | Passo 1 (`XCLIP › P`) e confere se nasceu uma polilinha |
+| `ax:anexar` | Passo 2 (`-XREF › Attach` em 0,0,0) e confere se nasceu um `INSERT` |
+| `ax:copia-posicao` | Copia ponto, escalas, rotação e normal (DXF 10, 41, 42, 43, 50, 210) quando `*AX:POSICAO*` = `"ORIGINAL"` |
+| `ax:recortar` | Passo 3: `XCLIP › New › (Invertido) › Select polyline` |
+| `ax:troca` | Junta os passos para um bloco e só apaga o antigo se o XREF novo ficou com recorte |
+| `ax:processa-bloco` | Proteção: destrava a layer, roda a troca dentro de `vl-catch-all-apply` e grava erros no log |
+| `ax:processar` | Ponto de entrada (usado pelo `.bat`): vai para a aba Model, UCS Universal, processa todos os blocos e marca `*AX:ALTEROU*` para o script só salvar se algo mudou |
+| `c:TROCAXREF` | Teste no desenho aberto: escolhe o template e roda (não salva sozinho) |
+
+**O que o `.bat` faz:**
+1. Usa a pasta do `.bat` ou a pasta arrastada em cima dele
+2. Acha o LISP ao lado do `.bat` ou em `..\lisp\` e o template pelos nomes de `NOMES_TEMPLATE`
+3. Acha o accoreconsole, preferindo a instalação que tem o Civil 3D (pasta `C3D`)
+4. Cria `_backup_<data>` (cópia de cada DWG antes de mexer) e `_logs_automacao`
+5. Gera o `.scr`: carrega o LISP, chama `(ax:processar template log)` e faz `QSAVE` **só se algo foi alterado**
+6. Roda cada DWG (pulando o próprio template), grava um `.log` por arquivo e mostra o resumo no final
+
+**Configuração** (topo do `.bat`): `ACCORE` (vazio = detecta), `IDIOMA` (`en-US`, `pt-BR`...) e `NOMES_TEMPLATE` (nomes aceitos para o template, usa o primeiro que existir).
 
 ---
 
@@ -377,7 +434,7 @@ Os `.bat` usam o **accoreconsole** (o AutoCAD/Civil 3D "sem tela"), que já vem 
 
 1. No Civil 3D, digite `APPLOAD`
 2. Selecione o `.lsp` e clique em **Load**
-3. Digite o comando (`HIDRO`, `HIDROEST`, `HIDRO3D`, `SOL2HACH`, `DIAGPESO`, `LIMPADWG`, `HACHLEVE`, `SAD2SIRGAS`, `ANEXARTEMPLATE`, `PDFLAYOUT1` ou `TROCALW`)
+3. Digite o comando (`HIDRO`, `HIDROEST`, `HIDRO3D`, `SOL2HACH`, `DIAGPESO`, `LIMPADWG`, `HACHLEVE`, `SAD2SIRGAS`, `ANEXARTEMPLATE`, `TROCAXREF`, `PDFLAYOUT1` ou `TROCALW`)
 
 Para carregar sempre ao abrir o Civil 3D, adicione o arquivo em **Startup Suite** (dentro do `APPLOAD`).
 

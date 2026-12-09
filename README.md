@@ -31,6 +31,7 @@ Rotinas em **AutoLISP** e scripts em **Dynamo** que eu crio para agilizar projet
 | [dwg_cleanup_optimize.lsp](civil3d/lisp/dwg_cleanup_optimize.lsp) | `DIAGPESO` · `LIMPADWG` · `HACHLEVE` | Diagnostica o peso do DWG, limpa e simplifica hachuras |
 | [datum_sad69_to_sirgas2000.lsp](civil3d/lisp/datum_sad69_to_sirgas2000.lsp) + [.bat](civil3d/batch/batch_sad69_to_sirgas2000.bat) | `SAD2SIRGAS` | Converte DWGs de SAD69 para SIRGAS 2000 (deslocamento do ProGriD), em lote |
 | [xref_template_attach.lsp](civil3d/lisp/xref_template_attach.lsp) + [.bat](civil3d/batch/batch_xref_template_attach.bat) | `ANEXARTEMPLATE` | Anexa um template (ortofoto/base) como XREF e define o sistema de coordenadas, em lote |
+| [xref_clip_replace.lsp](civil3d/lisp/xref_clip_replace.lsp) + [.bat](civil3d/batch/batch_xref_clip_replace.bat) | `TROCAXREF` | Troca XREFs antigos recortados pelo XREF do template mantendo o mesmo XCLIP, em lote |
 | [batch_visretain_reset.bat](civil3d/batch/batch_visretain_reset.bat) | Batch | Define `VISRETAIN = 0` em todos os DWGs de uma pasta, com log |
 | [batch_publish_pdf_layout.lsp](civil3d/lisp/batch_publish_pdf_layout.lsp) | `PDFLAYOUT1` | Gera um PDF do Layout1 de cada DWG da pasta, sem abrir os desenhos |
 | [batch_layer_lineweight.lsp](civil3d/lisp/batch_layer_lineweight.lsp) | `TROCALW` | Troca o lineweight de uma layer em todos os DWGs da pasta (ObjectDBX) |
