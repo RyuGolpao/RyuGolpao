@@ -25,6 +25,9 @@ civil3d/
 | [`lisp/HIDRO_TEXT.lsp`](lisp/HIDRO_TEXT.lsp) | AutoLISP | `HIDRO` | Lê a **3D Surface Area** de uma superfície e escreve um MText `Área Hidro = XXXX,XX m²` na layer `_Text` |
 | [`lisp/HIDROEST_CRIAR_v4_5.lsp`](lisp/HIDROEST_CRIAR_v4_5.lsp) | AutoLISP + ActiveX | `HIDROEST` | Cria uma superfície TIN a partir de polilinhas 3D (Standard Breaklines), nomeada pelas estacas do alinhamento |
 | [`dynamo/nota_servico_cogo_points.py`](dynamo/nota_servico_cogo_points.py) | Python (Dynamo) | — | Lê o CSV da nota de serviço e cria COGO Points por estaca + offset com a cota do CSV |
+| [`lisp/surface_area3d_export.lsp`](lisp/surface_area3d_export.lsp) | AutoLISP + ActiveX | `HIDRO3D` · `HIDRO3D-DIAG` | Exporta a **Área 3D** de todas as superfícies do DWG para uma planilha CSV (Excel) com totais e log |
+| [`lisp/solid_to_hatch.lsp`](lisp/solid_to_hatch.lsp) | AutoLISP + ActiveX | `SOL2HACH` | Converte milhares de SOLIDs (análise de elevação exportada) em poucas hachuras SOLID por layer + cor |
+| [`lisp/dwg_cleanup_optimize.lsp`](lisp/dwg_cleanup_optimize.lsp) | AutoLISP + ActiveX | `DIAGPESO` · `LIMPADWG` · `HACHLEVE` | Diagnóstico do que pesa no DWG, limpeza segura (purge/audit) e simplificação de hachuras |
 
 ### Processamento em lote (vários DWGs de uma vez)
 
@@ -236,6 +239,129 @@ Troca o **lineweight** de uma layer em todos os DWGs de uma pasta, sem abrir os 
 
 ---
 
+## 🔹 HIDRO3D — Planilha de Área 3D das superfícies
+
+**Arquivo:** [`lisp/surface_area3d_export.lsp`](lisp/surface_area3d_export.lsp)
+
+Lê a **Surface Area 3D** (o mesmo valor de *Properties › Statistics › Extended*) de todas as superfícies TIN/Grid do desenho e gera, na pasta do DWG:
+- `<NomeDoDWG>_Area3D.csv` — planilha com separador `;` e vírgula decimal (abre direto no Excel em PT-BR)
+- `<NomeDoDWG>_Area3D_LOG.txt` — log separado em **ERROS / PENDENTES / CONCLUÍDOS**
+
+**Fluxo do comando `HIDRO3D`:**
+1. `Todas` ou `Selecionar` superfícies
+2. Filtro de nome com curinga (ex.: `*HIDRO*`, Enter = todas)
+3. Se quer tentar **reconstruir** superfícies desatualizadas (*Out of date*)
+4. No final, pergunta se abre a planilha
+
+**O que cada parte faz:**
+
+| Parte | Função |
+|---|---|
+| `*h3d:dec*` | Casas decimais da área na planilha (padrão 2) |
+| `h3d:var->lisp`, `h3d:prop` | Leem propriedades COM com segurança: convertem *variant/safearray* em valor LISP e devolvem `nil` se a propriedade não existir, em vez de travar |
+| `h3d:flat` | Achata listas aninhadas (os triângulos vêm como arrays dentro de arrays) |
+| `h3d:csv`, `h3d:subst-all`, `h3d:num` | Formatação do CSV: coloca aspas quando o nome tem `;` ou `"`, e troca ponto por vírgula nos números |
+| `h3d:area-stats` | **Método 1:** lê a área 3D do objeto `Statistics`, testando os nomes de propriedade que mudam entre versões (`Area3D`, `SurfaceArea3D`...) |
+| `h3d:area-tri` | **Método 2 (reserva):** se o Statistics não estiver disponível, soma a área de cada triângulo de `OutputTriangles` pelo produto vetorial (½·‖u × v‖) |
+| `h3d:desatualizada-p`, `h3d:rebuild` | Detectam se a superfície está *Out of date* e tentam `Rebuild` / `Update` |
+| `h3d:processar` | Junta tudo para uma superfície e decide o status: `CONCLUIDO`, `PENDENTE` (área 0 ou desatualizada) ou `ERRO` (não conseguiu ler) |
+| `c:HIDRO3D` | Seleção (`AECC_TIN_SURFACE` / `AECC_GRID_SURFACE`), filtro, ordenação por nome, totais, gravação do CSV e do log. Se o CSV estiver aberto no Excel, cria outro com data/hora no nome |
+| `c:HIDRO3D-DIAG` | Diagnóstico: faz `vlax-dump-object` da superfície e das Statistics, para descobrir o nome das propriedades na sua versão do Civil 3D |
+| `*error*` | Fecha os arquivos abertos se o comando for cancelado |
+
+**Totais no fim da planilha:** área das concluídas, área das pendentes, total geral e número de erros.
+
+---
+
+## 🔹 SOL2HACH — SOLIDs da análise de elevação → hachuras
+
+**Arquivo:** [`lisp/solid_to_hatch.lsp`](lisp/solid_to_hatch.lsp)
+
+Quando um desenho do Civil 3D é exportado (*Export Civil 3D Drawing*), a análise de elevação das superfícies vira **milhares de SOLIDs 2D** (triângulos coloridos), o que deixa o arquivo muito pesado. Esta rotina agrupa os SOLIDs por **layer + cor** e transforma cada grupo em uma (ou poucas) **hachura SOLID**, mantendo layer e cor.
+
+**Modos:**
+- **Unir** (padrão) — transforma os triângulos em regiões, une tudo e cria uma hachura limpa. Resultado mais leve. Se a área não bater, aquela cor cai automaticamente no modo Rápido.
+- **Rápido** — cada triângulo vira um contorno dentro de hachuras de até 1000 contornos. Processa mais rápido; o arquivo fica um pouco maior que no modo Unir (mas bem menor que com os SOLIDs).
+
+Tudo fica num único **UNDO** — digite `U` para desfazer.
+
+**O que cada parte faz:**
+
+| Parte | Função |
+|---|---|
+| `*s2h:maxloops*` | Máximo de contornos por hachura no modo Rápido (1000) |
+| `*s2h:tol*` | Tolerância da conferência de área (0,5%) |
+| `s2h:pts` | Lê os 4 vértices do SOLID na ordem certa (10, 11, 13, 12), converte para WCS e remove pontos repetidos (SOLID triangular) |
+| `s2h:area` | Área do polígono pela fórmula de Gauss (shoelace) |
+| `s2h:pline` | Cria uma polilinha fechada temporária com os vértices |
+| `s2h:regioes` | Cria regiões a partir das polilinhas; se uma der erro, tenta uma a uma para não perder o grupo todo |
+| `s2h:uniao` | Une as regiões **em pares** (como um torneio), bem mais rápido que unir uma a uma |
+| `s2h:hachura-regioes` | Cria a hachura SOLID sobre as regiões unidas pelo `-HATCH` (trata furos/ilhas) |
+| `s2h:hachura-loops` | Modo Rápido: cria hachuras via ActiveX com cada triângulo como contorno |
+| `s2h:area-hachuras` | Soma a área das hachuras criadas para conferir com a soma dos triângulos |
+| `s2h:grupo` | Processa um grupo layer + cor: contornos → Unir (com conferência) → plano B Rápido → apaga os temporários → copia layer e cor do SOLID original |
+| `s2h:cmd` | Executa comandos token a token (evita o erro *bad order function: COMMAND* do AutoCAD 2015+) |
+| `c:SOL2HACH` | Opções, agrupamento por layer + cor (códigos DXF 8, 62, 420, 430), processamento, apaga os SOLIDs (opcional), manda as hachuras para trás e mostra o resumo com tempo |
+
+**Dica:** depois rode `PURGE` e `AUDIT` (ou o `LIMPADWG` abaixo) e salve.
+
+---
+
+## 🔹 DIAGPESO · LIMPADWG · HACHLEVE — Deixar o DWG leve
+
+**Arquivo:** [`lisp/dwg_cleanup_optimize.lsp`](lisp/dwg_cleanup_optimize.lsp)
+
+Três comandos para arquivos exportados do Civil 3D que ficam pesados e lentos.
+
+### `DIAGPESO` — diagnóstico
+Mostra o que está pesando e grava `<NomeDoDWG>_DIAG.txt` na pasta do DWG:
+- Quantidade de entidades por tipo e total de vértices/arestas (hachuras, polilinhas)
+- As 8 **hachuras mais pesadas** (arestas, contornos, layer, handle)
+- Os 8 **blocos mais pesados** (entidades dentro e número de inserções)
+- Contagem de layers, tipos de linha, Regapps, lista de escalas, dados DGN, grupos e blocos anônimos
+- Seção **"O QUE FAZER"** com dicas automáticas (ex.: tem SOLIDs → rode `SOL2HACH`; muitos Regapps → rode `LIMPADWG`)
+
+### `LIMPADWG` — limpeza segura
+Tudo num único UNDO:
+1. `PurgeAll` via ActiveX (3 passadas) e `AUDIT`
+2. `-PURGE` de Regapps, geometria de comprimento zero, textos vazios e dados DGN órfãos
+3. Reseta a lista de escalas (`-SCALELISTEDIT`)
+4. Purge final e tabela **ANTES × DEPOIS**
+
+> Salve com `SAVEAS` (arquivo novo) para o tamanho cair de verdade.
+
+### `HACHLEVE` — hachuras com menos vértices
+Para cada hachura SOLID (ignora gradientes):
+1. **Unir** — se a hachura tem mais de 20 contornos (triângulos), gera os contornos, une em regiões e refaz a hachura
+2. **Simplificar** — tira vértices alinhados ou quase alinhados (dentro da tolerância informada, padrão 0,01)
+3. Só troca a hachura se a **área continuar igual** (0,5% no passo 1, 1% no passo 2) e se tiver menos arestas; senão mantém a original
+
+Precisa do comando `HATCHGENERATEBOUNDARY` (AutoCAD 2016 ou mais novo).
+
+**O que cada parte do arquivo faz:**
+
+| Parte | Função |
+|---|---|
+| `al:out` | Escreve a linha na tela e no arquivo de relatório ao mesmo tempo |
+| `al:int`, `al:pad` | Formatação: separador de milhar (`12.345`) e alinhamento das colunas |
+| `al:inc` | Contador em lista associativa (tipo → quantidade) |
+| `al:tblcount`, `al:dictcount` | Contam itens de tabelas (layers, blocos...) e dicionários (escalas, DGN, grupos) |
+| `al:esc` | Escapa curingas no nome do bloco para usar no filtro do `ssget` |
+| `al:cmd`, `al:fim-cmd` | Executam comandos com segurança e cancelam se sobrou comando aberto |
+| `al:arestas` | Total de arestas de uma hachura (soma dos códigos DXF 93) |
+| `hl:dseg` | Distância de um ponto a um segmento (base da simplificação) |
+| `hl:simplifica` | Remove vértices que estão a menos de `tol` da reta entre o vértice-âncora e o candidato |
+| `hl:simplificar-pl` | Aplica a simplificação numa LWPOLYLINE (só se não tiver arcos) |
+| `hl:contornos` | Gera os contornos da hachura com `HATCHGENERATEBOUNDARY` |
+| `hl:hachurar`, `hl:props` | Criam a hachura nova e copiam layer, cor e transparência da original |
+| `hl:regioes`, `hl:uniao` | Regiões + união em pares (mesma lógica do `SOL2HACH`) |
+| `hl:area`, `hl:area-ok` | Conferem se a área da hachura nova bate com a original |
+| `hl:passo-unir`, `hl:passo-simplificar`, `hl:processar` | Os dois passos do `HACHLEVE` e a sequência para cada hachura |
+
+**Ordem recomendada:** `DIAGPESO` → `SOL2HACH` (se tiver SOLIDs) → `HACHLEVE` → `LIMPADWG` → `SAVEAS`.
+
+---
+
 ## 🧰 Como rodar os `.bat`
 
 Os `.bat` usam o **accoreconsole** (o AutoCAD/Civil 3D "sem tela"), que já vem instalado com o Civil 3D em `C:\Program Files\Autodesk\AutoCAD 20xx\`.
@@ -251,7 +377,7 @@ Os `.bat` usam o **accoreconsole** (o AutoCAD/Civil 3D "sem tela"), que já vem 
 
 1. No Civil 3D, digite `APPLOAD`
 2. Selecione o `.lsp` e clique em **Load**
-3. Digite o comando (`HIDRO`, `HIDROEST`, `SAD2SIRGAS`, `ANEXARTEMPLATE`, `PDFLAYOUT1` ou `TROCALW`)
+3. Digite o comando (`HIDRO`, `HIDROEST`, `HIDRO3D`, `SOL2HACH`, `DIAGPESO`, `LIMPADWG`, `HACHLEVE`, `SAD2SIRGAS`, `ANEXARTEMPLATE`, `PDFLAYOUT1` ou `TROCALW`)
 
 Para carregar sempre ao abrir o Civil 3D, adicione o arquivo em **Startup Suite** (dentro do `APPLOAD`).
 

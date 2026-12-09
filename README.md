@@ -26,6 +26,9 @@ Rotinas em **AutoLISP** e scripts em **Dynamo** que eu crio para agilizar projet
 | [HIDRO_TEXT.lsp](civil3d/lisp/HIDRO_TEXT.lsp) | `HIDRO` | Escreve a 3D Surface Area da superfície em um MText (`Área Hidro = XXXX,XX m²`) |
 | [HIDROEST_CRIAR_v4_5.lsp](civil3d/lisp/HIDROEST_CRIAR_v4_5.lsp) | `HIDROEST` | Cria uma superfície TIN a partir de polilinhas 3D, nomeada pelas estacas do alinhamento |
 | [nota_servico_cogo_points.py](civil3d/dynamo/nota_servico_cogo_points.py) | Dynamo | Lê o CSV da nota de serviço e cria COGO Points por estaca + offset |
+| [surface_area3d_export.lsp](civil3d/lisp/surface_area3d_export.lsp) | `HIDRO3D` | Exporta a Área 3D de todas as superfícies para uma planilha CSV com totais e log |
+| [solid_to_hatch.lsp](civil3d/lisp/solid_to_hatch.lsp) | `SOL2HACH` | Converte os SOLIDs da análise de elevação em poucas hachuras por layer + cor |
+| [dwg_cleanup_optimize.lsp](civil3d/lisp/dwg_cleanup_optimize.lsp) | `DIAGPESO` · `LIMPADWG` · `HACHLEVE` | Diagnostica o peso do DWG, limpa e simplifica hachuras |
 | [datum_sad69_to_sirgas2000.lsp](civil3d/lisp/datum_sad69_to_sirgas2000.lsp) + [.bat](civil3d/batch/batch_sad69_to_sirgas2000.bat) | `SAD2SIRGAS` | Converte DWGs de SAD69 para SIRGAS 2000 (deslocamento do ProGriD), em lote |
 | [xref_template_attach.lsp](civil3d/lisp/xref_template_attach.lsp) + [.bat](civil3d/batch/batch_xref_template_attach.bat) | `ANEXARTEMPLATE` | Anexa um template (ortofoto/base) como XREF e define o sistema de coordenadas, em lote |
 | [batch_visretain_reset.bat](civil3d/batch/batch_visretain_reset.bat) | Batch | Define `VISRETAIN = 0` em todos os DWGs de uma pasta, com log |
